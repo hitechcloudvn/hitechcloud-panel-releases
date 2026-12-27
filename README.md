@@ -12,7 +12,13 @@ Every component has its own release, named `<component>-v<version>`, for example
 
 ## Install
 
-Follow the installation guide at https://panel.hitechcloud.vn/docs/ . Download only from this repository's releases or from the URLs in the documentation, and verify what you downloaded (below) before installing.
+On a fresh supported Linux server, as root:
+
+```sh
+bash <(curl -fsSL https://raw.githubusercontent.com/hitechcloudvn/hitechcloud-panel-releases/main/install.sh)
+```
+
+[`install.sh`](install.sh) downloads `hitechcloudcli` for the machine's architecture from the newest `cli-v*` release here (or `HITECHCLOUD_VERSION` / `--version`), checks the GPG signature `SHA256SUMS.asc` against the key below (or, without gpg, the Ed25519 signature `SHA256SUMS.sig`), checks the binary against `SHA256SUMS`, and only then runs `hitechcloudcli server-install` with the same options. Anything that does not verify is not run. Full guide: https://panel.hitechcloud.vn/docs/articles/install-update/install/
 
 ## Verify downloads
 
@@ -42,7 +48,7 @@ Kho này chỉ phát hành **bản build** của HiTechCloud Panel và các thà
 
 Trang chủ và tài liệu: **https://panel.hitechcloud.vn**. Giấy phép thương mại và Enterprise: **https://licensing.hitechcloud.vn**. Hỗ trợ: **https://support.hitechcloud.vn**.
 
-Mỗi thành phần có bản phát hành riêng tên `<thành-phần>-v<phiên-bản>` (ví dụ `panel-v4.3.1`). Cài đặt theo hướng dẫn tại https://panel.hitechcloud.vn/docs/ .
+Mỗi thành phần có bản phát hành riêng tên `<thành-phần>-v<phiên-bản>` (ví dụ `panel-v4.3.1`). Cài đặt trên máy chủ Linux mới, chạy bằng root: `bash <(curl -fsSL https://raw.githubusercontent.com/hitechcloudvn/hitechcloud-panel-releases/main/install.sh)`. Script tải `hitechcloudcli` từ bản `cli-v*` mới nhất, kiểm chữ ký GPG của `SHA256SUMS` (khoá bên dưới) và mã băm, rồi mới chạy `hitechcloudcli server-install`; tệp nào không khớp thì không chạy. Hướng dẫn đầy đủ: https://panel.hitechcloud.vn/docs/
 
 **Kiểm tra tệp tải về:** mỗi bản phát hành có `SHA256SUMS` và `SHA256SUMS.asc` ký bằng khoá **HiTechCloud Release Signing**, dấu vân tay `9A8B 5A33 8EF9 F1E5 8AD2  5368 B005 666B C054 D302`. Chạy `gpg --verify SHA256SUMS.asc SHA256SUMS` (phải hợp lệ, đúng dấu vân tay) rồi `sha256sum -c --ignore-missing SHA256SUMS` (mọi tệp báo OK). Bản phát hành trước khi có ký số chỉ có `SHA256SUMS`.
 
