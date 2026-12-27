@@ -1,0 +1,46 @@
+HiTechCloud Panel Binary License
+Version 1.0 — 27 December 2026
+
+Copyright (c) 2026 PHO TUE SOFTWARE AND TECHNOLOGY SOLUTIONS JOINT STOCK COMPANY
+(PHO TUE SOFTWARE SOLUTIONS JSC), trading as HiTechCloud. All rights reserved.
+
+1. Scope. This license covers the compiled programs, packages and other files
+   published as release assets in this repository ("the Software"). It grants
+   no right to any source code.
+
+2. Use. You may download, install and run the Software on servers you own or
+   operate. Use of the Community edition is free of charge. Providing hosting
+   or other services to third parties with the Software, and any Enterprise
+   feature, require a valid license obtained from https://licensing.hitechcloud.vn .
+
+3. Redistribution. You may redistribute unmodified copies of the release
+   assets together with this license and their SHA256SUMS and signature files.
+   You may not sell the Software as such.
+
+4. Restrictions. You may not modify, decompile, disassemble or reverse
+   engineer the Software except to the extent applicable law expressly permits
+   it despite this restriction; nor circumvent, disable or tamper with its
+   license verification; nor remove copyright, trademark or license notices.
+
+5. Third-party components. Components of other authors included in the
+   Software remain under their own licenses, which are provided with them.
+
+6. Trademarks. "HiTechCloud", "HiTechCloud Panel", "HiTechAdmin" and the
+   related logos are trademarks of PHO TUE SOFTWARE SOLUTIONS JSC. This
+   license grants no right to use them except to identify the Software.
+
+7. No warranty. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+   EXPRESS OR IMPLIED. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY
+   CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM THE SOFTWARE OR ITS USE, TO
+   THE EXTENT PERMITTED BY LAW.
+
+8. Termination. This license terminates automatically if you breach it.
+
+9. Governing law. This license is governed by the laws of Vietnam. Terms of
+   service: https://hitechcloud.vn/tos/ . Contact: info@hitechcloud.vn .
+
+Tóm tắt tiếng Việt: Bản build được cài và chạy trên máy chủ của bạn; bản
+Community miễn phí, dịch vụ cho bên thứ ba và tính năng Enterprise cần giấy
+phép tại licensing.hitechcloud.vn. Được phân phối lại bản nguyên vẹn kèm giấy
+phép này; không được sửa, dịch ngược hay vượt qua cơ chế kiểm tra giấy phép.
+Không bảo hành. Áp dụng pháp luật Việt Nam.
