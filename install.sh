@@ -103,10 +103,10 @@ KEY
     fi
 elif [ -f "$dir/SHA256SUMS.sig" ] && command -v openssl >/dev/null 2>&1; then
     # SHA256SUMS.sig: one line "htc-ed25519-sig <key id> <base64 signature>", Ed25519 over SHA256SUMS
-    release_key_id=e36116ab8dcff9ab
+    release_key_id=a75d0fef44427f5c
     cat > "$dir/release.pem" <<'PEM'
 -----BEGIN PUBLIC KEY-----
-MCowBQYDK2VwAyEAWBbwbpd57b0Cw9Wem6QkzqI/PlV1GI7Uey7Xms/Dr+c=
+MCowBQYDK2VwAyEAZJvh+ci/Y0o1dsYBACmkbsOkpayaDDOAD21F2Wh3VZI=
 -----END PUBLIC KEY-----
 PEM
     read -r sig_kind sig_id sig_b64 sig_extra < "$dir/SHA256SUMS.sig" || true
