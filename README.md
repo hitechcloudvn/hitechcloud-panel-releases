@@ -8,7 +8,9 @@ HiTechCloud Panel is a hosting control panel for Linux servers by HiTechCloud (P
 
 ## Releases
 
-Every component has its own release, named `<component>-v<version>`, for example `panel-v4.3.1`, `cli-v4.3.1`, `admin-v1.2.0`. See the [Releases](../../releases) page.
+Every component has its own release, named `<component>-v<version>`, for example `panel-v4.3.2`, `cli-v4.3.2`, `admin-v4.0.6`. See the [Releases](../../releases) page.
+
+**This repository is the only download source of HiTechCloud Panel.** Every install and every `hitechcloudcli update` downloads from `https://github.com/hitechcloudvn/hitechcloud-panel-releases/releases/download/panel-v<version>/<file>` and checks the release signature before using anything. Because the repository holds several components, GitHub's "Latest" badge does not mark the newest panel: the newest panel and CLI versions are published as static files at https://get.panel.hitechcloud.vn/version and https://get.panel.hitechcloud.vn/cli-version (the newest `panel-v*` / `cli-v*` release that is not a prerelease), written by this repository's Pages workflow.
 
 ## Install
 
@@ -48,7 +50,7 @@ Kho này chỉ phát hành **bản build** của HiTechCloud Panel và các thà
 
 Trang chủ và tài liệu: **https://panel.hitechcloud.vn**. Giấy phép thương mại và Enterprise: **https://licensing.hitechcloud.vn**. Hỗ trợ: **https://support.hitechcloud.vn**.
 
-Mỗi thành phần có bản phát hành riêng tên `<thành-phần>-v<phiên-bản>` (ví dụ `panel-v4.3.1`). Cài đặt trên máy chủ Linux mới, chạy bằng root: `bash <(curl -fsSL https://get.panel.hitechcloud.vn)`. Script tải `hitechcloudcli` từ bản `cli-v*` mới nhất, kiểm chữ ký GPG của `SHA256SUMS` (khoá bên dưới) và mã băm, rồi mới chạy `hitechcloudcli server-install`; tệp nào không khớp thì không chạy. Hướng dẫn đầy đủ: https://panel.hitechcloud.vn/docs/
+Mỗi thành phần có bản phát hành riêng tên `<thành-phần>-v<phiên-bản>` (ví dụ `panel-v4.3.2`). **Kho này là nguồn tải duy nhất của HiTechCloud Panel**: mọi lần cài đặt và mọi lần `hitechcloudcli update` đều tải từ GitHub Releases của kho này và kiểm chữ ký trước khi dùng. Phiên bản panel/CLI mới nhất được công bố dạng tệp tĩnh tại https://get.panel.hitechcloud.vn/version và https://get.panel.hitechcloud.vn/cli-version (release `panel-v*` / `cli-v*` mới nhất, không tính prerelease). Cài đặt trên máy chủ Linux mới, chạy bằng root: `bash <(curl -fsSL https://get.panel.hitechcloud.vn)`. Script tải `hitechcloudcli` từ bản `cli-v*` mới nhất, kiểm chữ ký GPG của `SHA256SUMS` (khoá bên dưới) và mã băm, rồi mới chạy `hitechcloudcli server-install`; tệp nào không khớp thì không chạy. Hướng dẫn đầy đủ: https://panel.hitechcloud.vn/docs/
 
 **Kiểm tra tệp tải về:** mỗi bản phát hành có `SHA256SUMS` và `SHA256SUMS.asc` ký bằng khoá **HiTechCloud Release Signing**, dấu vân tay `9A8B 5A33 8EF9 F1E5 8AD2  5368 B005 666B C054 D302`. Chạy `gpg --verify SHA256SUMS.asc SHA256SUMS` (phải hợp lệ, đúng dấu vân tay) rồi `sha256sum -c --ignore-missing SHA256SUMS` (mọi tệp báo OK). Bản phát hành trước khi có ký số chỉ có `SHA256SUMS`.
 

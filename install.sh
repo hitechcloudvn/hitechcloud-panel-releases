@@ -1,13 +1,21 @@
 #!/bin/sh
 # HiTechCloud Panel installer.
 #
+#   bash <(curl -fsSL https://get.panel.hitechcloud.vn) [options]
 #   bash <(curl -fsSL https://raw.githubusercontent.com/hitechcloudvn/hitechcloud-panel-releases/main/install.sh) [options]
 #
-# Downloads hitechcloudcli for this machine's architecture from the latest
+# Downloads hitechcloudcli for this machine's architecture from the newest
 # cli-v* release of github.com/hitechcloudvn/hitechcloud-panel-releases (or
 # the one named by HITECHCLOUD_VERSION / --version), verifies it, and hands
 # over to `hitechcloudcli server-install` with the same arguments
-# (--help lists them, --dry-run shows what would be done).
+# (--help lists them, --dry-run shows what would be done). Everything is
+# downloaded from GitHub; the panel itself then installs the panel-v<version>
+# release of the same version from the same repository.
+#
+# Which release is newest: https://get.panel.hitechcloud.vn/cli-version, a
+# static file this repository's Pages workflow writes from the release list
+# (cli-v* only, never a draft or a prerelease), so an install does not spend
+# GitHub's 60 anonymous API calls an hour. The API is the fallback.
 #
 # Verification, before anything runs:
 #   1. SHA256SUMS.asc must be a good GPG signature by the HiTechCloud Release
@@ -42,13 +50,20 @@ esac
 
 fetch() { curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --connect-timeout 20 "$@"; }
 
-if [ -n "$version" ]; then
-    tag="cli-v${version#v}"
-else
-    # newest cli-v* release; the API lists releases newest first
-    tag=$(fetch "https://api.github.com/repos/$REPO/releases?per_page=100" | grep -o '"tag_name": *"cli-v[^"]*"' | head -n 1 | sed 's/.*"\(cli-v[^"]*\)"/\1/') || true
-    [ -n "${tag:-}" ] || die "No hitechcloudcli release found in github.com/$REPO/releases yet. Check https://panel.hitechcloud.vn/docs/ or try again later."
+is_version() { printf '%s' "$1" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?'; }
+version="${version#v}"
+if [ -z "$version" ] || [ "$version" = latest ]; then
+    version=$(fetch "https://get.panel.hitechcloud.vn/cli-version" 2>/dev/null | tr -d '[:space:]') || version=""
+    if ! is_version "$version"; then
+        # The newest plain cli-vX.Y.Z tag, compared as a version.
+        version=$(fetch "https://api.github.com/repos/$REPO/releases?per_page=100" 2>/dev/null |
+            tr ',' '\n' | sed -n 's/.*"tag_name": *"cli-v\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)".*/\1/p' |
+            sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1) || version=""
+    fi
+    is_version "$version" || die "No hitechcloudcli release found in github.com/$REPO/releases yet. Check https://panel.hitechcloud.vn/docs/ or try again later."
 fi
+is_version "$version" || die "Not a version: $version"
+tag="cli-v$version"
 
 dir=$(mktemp -d)
 base="https://github.com/$REPO/releases/download/$tag"
@@ -134,4 +149,5 @@ fi
 
 echo "Verified $asset ($tag): SHA256SUMS signed by $signed, checksum OK."
 chmod 0755 "$dir/hitechcloudcli"
-exec "$dir/hitechcloudcli" --direct server-install "$@"
+# The panel release of the same version as the installer just verified.
+HITECHCLOUD_VERSION="$version" exec "$dir/hitechcloudcli" --direct server-install "$@"

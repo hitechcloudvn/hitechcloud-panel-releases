@@ -1,11 +1,35 @@
 name: Installer site
-# Serves install.sh at https://get.panel.hitechcloud.vn/ so that
-#   curl -fsSL https://get.panel.hitechcloud.vn | bash
-# works. The page is install.sh itself; nothing else is published.
+# https://get.panel.hitechcloud.vn - GitHub Pages of this repository, and the
+# only download site of HiTechCloud Panel besides the releases themselves:
+#
+#   /, /install.sh          install.sh (curl -fsSL https://get.panel.hitechcloud.vn | sudo bash)
+#   /version                the newest panel release (panel-vX.Y.Z, no draft, no prerelease)
+#   /cli-version            the newest hitechcloudcli release (cli-vX.Y.Z)
+#   /api/version.json       {"version", "tag", "url"} of that panel release
+#   /api/releases.json      the newest panel releases, for the installer and the panel
+#   /configuration/...      the configuration files the panel reads over the
+#                           network, taken from that release's runtime.tar.gz
+#   /translations/...       index.json and <locale>/messages.po, from the
+#                           newest translations-v* release
+#   /waf-rules/...          the website firewall's signed rule-set channel,
+#                           from the release tagged `waf-rules`, when there is one
+#
+# Release assets themselves are never copied here: servers download them from
+# https://github.com/hitechcloudvn/hitechcloud-panel-releases/releases/download/panel-v<version>/<file>
+# and check SHA256SUMS against the release signature first. This site is
+# rebuilt whenever a release is published or changed, and every three hours
+# as a safety net (assets uploaded to an existing release fire no event).
+# Nothing is published from a panel release whose SHA256SUMS does not carry a
+# good GPG signature by the release key, or whose runtime.tar.gz does not
+# match it: the build fails and the site keeps what it had.
 on:
   push:
     branches: [main]
     paths: [install.sh, .github/workflows/pages.yml]
+  release:
+    types: [published, released, edited, deleted]
+  schedule:
+    - cron: '17 */3 * * *'
   workflow_dispatch:
 permissions:
   contents: read
@@ -15,19 +39,109 @@ concurrency:
   group: pages
   cancel-in-progress: false
 jobs:
-  build:
+  # A release event runs on the release's tag, and only main may deploy to
+  # github-pages: hand it to a run on main (a workflow_dispatch made with
+  # this token does start a run).
+  redispatch:
+    if: github.event_name == 'release'
     runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --ref main -R "${{ github.repository }}"
+  build:
+    if: github.event_name != 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: Check the installer
         run: sh -n install.sh
       - name: Assemble
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          GPG_FPR: 9A8B5A338EF9F1E58AD25368B005666BC054D302
         run: |
-          mkdir -p _site
-          cp install.sh _site/index.html
-          cp install.sh _site/install.sh
-          echo get.panel.hitechcloud.vn > _site/CNAME
-          touch _site/.nojekyll
+          set -euo pipefail
+          site=_site work="$RUNNER_TEMP/work"
+          rm -rf "$site" "$work"; mkdir -p "$site/api" "$work"
+          cp install.sh "$site/index.html"
+          cp install.sh "$site/install.sh"
+          echo get.panel.hitechcloud.vn > "$site/CNAME"
+          touch "$site/.nojekyll"
+
+          gh api --paginate "repos/$REPO/releases?per_page=100" | jq -s 'add // []' > "$work/releases.json"
+          # The newest plain X.Y.Z of a tag prefix, compared as a version;
+          # drafts and prereleases never count.
+          newest() {
+            jq -r --arg p "$1" '[.[] | select((.draft | not) and (.prerelease | not)) | .tag_name
+              | select(startswith($p)) | ltrimstr($p) | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))]
+              | sort_by(split(".") | map(tonumber)) | last // empty' "$work/releases.json"
+          }
+          panel=$(newest panel-v) cli=$(newest cli-v) tr=$(newest translations-v)
+          [ -n "$panel" ] || { echo "::error::no panel-v* release"; exit 1; }
+          echo "newest: panel $panel, cli ${cli:-none}, translations ${tr:-none}"
+
+          # The panel release must verify before the site names it.
+          d="$work/panel"; mkdir -p "$d"
+          gh release download "panel-v$panel" -R "$REPO" -D "$d" -p SHA256SUMS -p SHA256SUMS.asc -p runtime.tar.gz
+          export GNUPGHOME="$work/gnupg"; mkdir -m 700 "$GNUPGHOME"
+          sed -n '/^-----BEGIN PGP PUBLIC KEY BLOCK-----$/,/^-----END PGP PUBLIC KEY BLOCK-----$/p' install.sh > "$work/release-key.asc"
+          gpg --batch --quiet --import "$work/release-key.asc"
+          gpg --batch --status-fd 1 --verify "$d/SHA256SUMS.asc" "$d/SHA256SUMS" 2>/dev/null | grep -q "^\[GNUPG:\] VALIDSIG $GPG_FPR " \
+            || { echo "::error::panel-v$panel: SHA256SUMS.asc is not a good signature by $GPG_FPR"; exit 1; }
+          ( cd "$d" && sha256sum -c --ignore-missing SHA256SUMS | grep -q '^runtime.tar.gz: OK$' ) \
+            || { echo "::error::panel-v$panel: runtime.tar.gz does not match SHA256SUMS"; exit 1; }
+          echo "panel-v$panel: SHA256SUMS signed by $GPG_FPR, runtime.tar.gz OK"
+
+          echo "$panel" > "$site/version"
+          [ -z "$cli" ] || echo "$cli" > "$site/cli-version"
+          jq -n --arg v "$panel" --arg r "$REPO" \
+            '{version: $v, tag: ("panel-v" + $v), url: ("https://github.com/" + $r + "/releases/tag/panel-v" + $v)}' > "$site/api/version.json"
+          jq '[.[] | select(.draft | not) | select(.tag_name | test("^panel-v[0-9]+\\.[0-9]+\\.[0-9]+"))
+               | (.tag_name | ltrimstr("panel-v")) as $v
+               | {tag_name: ("v" + $v), name: $v, prerelease, published_at, created_at, body: (.body // ""),
+                  html_url: ("https://panel.hitechcloud.vn/docs/changelog/" + $v + "/")}]
+              | sort_by(.name | split("-")[0] | split(".") | map(tonumber)) | reverse | .[:7]' \
+            "$work/releases.json" > "$site/api/releases.json"
+
+          # The configuration files the panel reads over the network, as this
+          # release ships them.
+          tar -xzf "$d/runtime.tar.gz" -C "$work" --wildcards '*/configuration/*'
+          conf=$(find "$work" -maxdepth 2 -type d -name configuration | head -n 1)
+          for f in cron hitechadmin/config/features.json hitechadmin/config/modules.json hitechadmin/config/vendor.json \
+                   hitechcloud/conf/knowledge_base_articles.json hitechcloud/conf/blacklist_useragents.txt hitechcloud/conf/domain_restriction.txt; do
+            if [ -f "$conf/$f" ]; then mkdir -p "$site/configuration/$(dirname "$f")"; cp "$conf/$f" "$site/configuration/$f"; else echo "::warning::panel-v$panel ships no configuration/$f"; fi
+          done
+          for f in "$site"/configuration/hitechadmin/config/*.json "$site"/configuration/hitechcloud/conf/*.json; do jq -e . "$f" >/dev/null; done
+
+          # Locale catalogues of the newest translations release, checked
+          # against its SHA256SUMS.
+          if [ -n "$tr" ]; then
+            t="$work/translations"; mkdir -p "$t/x"
+            gh release download "translations-v$tr" -R "$REPO" -D "$t" -p SHA256SUMS -p "*.tar.gz"
+            ( cd "$t" && sha256sum -c --ignore-missing SHA256SUMS | grep -q '\.tar\.gz: OK$' ) || { echo "::error::translations-v$tr does not match its SHA256SUMS"; exit 1; }
+            tar -xzf "$t"/*.tar.gz -C "$t/x"
+            mkdir -p "$site/translations"; rows=""
+            for po in $(find "$t/x" -path '*/LC_MESSAGES/messages.po' | sort); do
+              loc=$(basename "$(dirname "$(dirname "$po")")")
+              printf '%s' "$loc" | grep -Eqx '[a-z]{2,3}-[a-z]{2,3}' || continue
+              mkdir -p "$site/translations/$loc"; cp "$po" "$site/translations/$loc/messages.po"
+              rows="$rows${rows:+,}{\"name\": \"$loc\", \"type\": \"dir\", \"path\": \"translations/$loc/messages.po\"}"
+            done
+            echo "[$rows]" | jq . > "$site/translations/index.json"
+            echo "translations-v$tr: $(jq length "$site/translations/index.json") locales"
+          fi
+
+          # The firewall rule-set channel; the CLI checks its signature.
+          if jq -e '.[] | select(.tag_name == "waf-rules")' "$work/releases.json" >/dev/null; then
+            mkdir -p "$site/waf-rules"
+            gh release download waf-rules -R "$REPO" -D "$site/waf-rules" -p VERSION -p waf-rules.tar.gz -p SHA256SUMS -p SHA256SUMS.sig
+          fi
+          find "$site" -type f | sort
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
