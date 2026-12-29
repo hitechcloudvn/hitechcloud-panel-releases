@@ -154,3 +154,49 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+  # Tell hitechcloud-panel-website to rebuild once get.panel.hitechcloud.vn
+  # announces a version the website does not show yet. The token comes from the
+  # organisation's GitHub App (no personal access token): repository variable
+  # PANEL_DISPATCH_APP_ID and secret PANEL_DISPATCH_APP_KEY, the app installed on
+  # hitechcloud-panel-website with Contents: read and write. Until they exist
+  # this job is skipped and the website's own 15-minute check rebuilds it.
+  notify-website:
+    needs: deploy
+    if: vars.PANEL_DISPATCH_APP_ID != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions: {}
+    steps:
+      - name: Wait for the new version on get.panel.hitechcloud.vn
+        id: cmp
+        run: |
+          set -u
+          for i in $(seq 1 20); do
+            released=$(curl -fsS --max-time 20 https://get.panel.hitechcloud.vn/version | tr -d '[:space:]' || true)
+            live=$(curl -fsS --max-time 20 https://panel.hitechcloud.vn/ | grep -oE '<meta name="panel-version" content="[^"]*"' | sed -E 's/.*content="([^"]*)"/\1/' || true)
+            echo "try $i: released=$released website=$live"
+            if [ -n "$released" ] && [ "$released" != "$live" ]; then
+              echo "version=$released" >> "$GITHUB_OUTPUT"; exit 0
+            fi
+            sleep 30
+          done
+          echo "::notice::the website already shows the released version; nothing to send"
+      - name: Token from the organisation's GitHub App
+        if: steps.cmp.outputs.version != ''
+        id: app
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.PANEL_DISPATCH_APP_ID }}
+          private-key: ${{ secrets.PANEL_DISPATCH_APP_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: hitechcloud-panel-website
+          permission-contents: write
+      - name: Send panel-release to hitechcloud-panel-website
+        if: steps.cmp.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          VERSION: ${{ steps.cmp.outputs.version }}
+        run: |
+          gh api -X POST repos/${{ github.repository_owner }}/hitechcloud-panel-website/dispatches \
+            -f event_type=panel-release -f "client_payload[version]=$VERSION"
+          echo "panel-release $VERSION sent to hitechcloud-panel-website" >> "$GITHUB_STEP_SUMMARY"
